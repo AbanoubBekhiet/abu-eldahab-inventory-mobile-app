@@ -28,6 +28,7 @@ import {
 	CustomerTransactionItem,
 } from "../../services/api";
 import MobileFooterNav from "../../components/mobile-footer";
+import EditCustomerModal from "../../components/edit-customer-modal";
 
 export default function AdminCustomersScreen() {
 	useRoleGuard("admin");
@@ -60,6 +61,10 @@ export default function AdminCustomersScreen() {
 	const [loadingHistory, setLoadingHistory] = useState(false);
 	const [historyNextPage, setHistoryNextPage] = useState<number | null>(null);
 	const [loadingHistoryMore, setLoadingHistoryMore] = useState(false);
+
+	// Edit Customer Modal State
+	const [editingCustomer, setEditingCustomer] =
+		useState<CustomerAccount | null>(null);
 
 	const openHistoryModal = async (customer: CustomerAccount) => {
 		setHistoryCustomer(customer);
@@ -286,6 +291,13 @@ export default function AdminCustomersScreen() {
 								color="#2D3C1F"
 							/>
 							<Text style={styles.debtBtnText}>إضافة دَيْن</Text>
+						</TouchableOpacity>
+
+						<TouchableOpacity
+							style={styles.historyBtn}
+							onPress={() => setEditingCustomer(cust)}
+						>
+							<MaterialIcons name="edit-location-alt" size={18} color="#2D3C1F" />
 						</TouchableOpacity>
 
 						<TouchableOpacity
@@ -615,6 +627,18 @@ export default function AdminCustomersScreen() {
 					</Pressable>
 				</Pressable>
 			</Modal>
+
+			{/* Edit Customer Modal */}
+			<EditCustomerModal
+				visible={Boolean(editingCustomer)}
+				onClose={() => setEditingCustomer(null)}
+				customer={editingCustomer}
+				onCustomerUpdated={(updated) => {
+					setCustomers((prev) =>
+						prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)),
+					);
+				}}
+			/>
 
 			<MobileFooterNav isAdmin />
 		</SafeAreaView>

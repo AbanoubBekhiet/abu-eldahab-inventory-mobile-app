@@ -30,6 +30,7 @@ import {
 } from '../../services/api';
 import MobileFooterNav from '../../components/mobile-footer';
 import { AppImage } from '../../components/app-image';
+import EditCustomerModal from '../../components/edit-customer-modal';
 import { API_BASE_URL, loadSavedAuthToken } from '../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -75,6 +76,9 @@ export default function AdminAppUsersScreen() {
   const [notifTitle, setNotifTitle] = useState('');
   const [notifBody, setNotifBody] = useState('');
   const [sendingNotif, setSendingNotif] = useState(false);
+
+  // Edit Customer Modal State
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   const handleSendUserNotification = async () => {
     if (!notifTitle.trim() || !notifBody.trim()) {
@@ -445,6 +449,29 @@ export default function AdminAppUsersScreen() {
                 </TouchableOpacity>
               )}
 
+              {/* Edit Customer Data & Location Button */}
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row-reverse',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#2D3C1F',
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  marginTop: 2,
+                }}
+                onPress={() => setIsEditModalOpen(true)}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="edit-location-alt" size={18} color="#2D3C1F" />
+                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2D3C1F' }}>
+                  تعديل بيانات العميل واللوكيشن
+                </Text>
+              </TouchableOpacity>
+
               {/* Send Notification Button */}
               <TouchableOpacity
                 style={{
@@ -455,7 +482,7 @@ export default function AdminAppUsersScreen() {
                   backgroundColor: '#2E5A44',
                   paddingVertical: 10,
                   borderRadius: 10,
-                  marginTop: 4,
+                  marginTop: 2,
                 }}
                 onPress={() => setIsNotifModalOpen(true)}
                 activeOpacity={0.8}
@@ -580,6 +607,19 @@ export default function AdminAppUsersScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Edit Customer Modal */}
+      <EditCustomerModal
+        visible={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        customer={selectedUser}
+        onCustomerUpdated={(updated) => {
+          setSelectedUser((prev) => (prev ? { ...prev, ...updated } : updated));
+          setUsers((prev) =>
+            prev.map((u) => (u.id === updated.id ? { ...u, ...updated } : u))
+          );
+        }}
+      />
     </SafeAreaView>
   );
 }

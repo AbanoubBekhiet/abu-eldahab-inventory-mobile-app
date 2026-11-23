@@ -906,6 +906,7 @@ export async function updateProfileOnServer(data: {
   shop_name?: string;
   latitude?: number | null;
   longitude?: number | null;
+  location_url?: string;
   region_id?: number | null;
 }) {
   try {
@@ -935,6 +936,124 @@ export async function updateProfileOnServer(data: {
   }
 }
 
+/**
+ * Client-side helper to extract latitude & longitude from Google Maps link or coordinates text.
+ */
+export function parseCoordinatesFromMapLink(input: string): { latitude: number; longitude: number } | null {
+  if (!input) return null;
+  const trimmed = input.trim();
+
+  // 1. Direct lat,lng: "30.0444, 31.2357"
+  const directMatch = trimmed.match(/^(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)$/);
+  if (directMatch) {
+    const lat = parseFloat(directMatch[1]);
+    const lng = parseFloat(directMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { latitude: lat, longitude: lng };
+  }
+
+  // 2. Query param q=lat,lng or query=lat,lng or ll=lat,lng or center=lat,lng
+  const queryMatch = trimmed.match(/[?&](?:q|query|ll|center|sll)=(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/);
+  if (queryMatch) {
+    const lat = parseFloat(queryMatch[1]);
+    const lng = parseFloat(queryMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { latitude: lat, longitude: lng };
+  }
+
+  // 3. @lat,lng e.g. @30.0444,31.2357,17z
+  const atMatch = trimmed.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/);
+  if (atMatch) {
+    const lat = parseFloat(atMatch[1]);
+    const lng = parseFloat(atMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { latitude: lat, longitude: lng };
+  }
+
+  // 4. !3dlat!4dlng (Google Maps place data)
+  const dMatch = trimmed.match(/!3d(-?\d{1,2}\.\d+).*?!4d(-?\d{1,3}\.\d+)/);
+  if (dMatch) {
+    const lat = parseFloat(dMatch[1]);
+    const lng = parseFloat(dMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { latitude: lat, longitude: lng };
+  }
+
+  return null;
+}
+
+/**
+ * Resolve a shortened Google Maps URL (or any maps URL) on the server to extract latitude & longitude.
+ */
+export async function resolveMapsUrl(url: string): Promise<{ success: boolean; latitude?: number; longitude?: number; message?: string }> {
+  try {
+    // Try client-side regex first
+    const clientCoords = parseCoordinatesFromMapLink(url);
+    if (clientCoords) {
+      return { success: true, latitude: clientCoords.latitude, longitude: clientCoords.longitude };
+    }
+
+    if (!authToken) await loadSavedAuthToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+    const res = await fetch(`${API_BASE_URL}/resolve-maps-url`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url }),
+    });
+
+    const data = await res.json();
+    return data;
+  } catch (error: any) {
+    return { success: false, message: error.message || 'تعذر الاتصال بالسيرفر لفحص الرابط' };
+  }
+}
+
+/**
+ * Update any customer profile/location on the server (by admin / salesman / rep).
+ */
+export async function updateCustomerOnServer(
+  customerId: number | string,
+  payload: {
+    name: string;
+    phone?: string;
+    phone_number?: string;
+    email?: string;
+    address?: string;
+    shop_name?: string;
+    category_of_place?: string;
+    region_id?: number | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    location_url?: string;
+  }
+): Promise<{ success: boolean; message: string; customer?: any }> {
+  try {
+    if (!authToken) await loadSavedAuthToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+    const res = await fetch(`${API_BASE_URL}/customers/${customerId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      return { success: false, message: data.message || 'فشل تحديث بيانات العميل' };
+    }
+
+    return { success: true, message: data.message || 'تم تحديث بيانات العميل بنجاح', customer: data.customer };
+  } catch (error: any) {
+    console.error('Update customer error:', error);
+    return { success: false, message: error.message || 'حدث خطأ في الاتصال بالسيرفر' };
+  }
+}
+
 // Customers Accounts Management
 export interface CustomerAccount {
   id: number;
@@ -942,6 +1061,10 @@ export interface CustomerAccount {
   phone?: string;
   shop_name?: string;
   address?: string;
+  region?: string;
+  region_id?: number | null;
+  category_of_place?: string;
+  email?: string;
   latitude?: number | null;
   longitude?: number | null;
   balance: number;
@@ -1254,8 +1377,10 @@ export interface AppUser {
   shop_name: string;
   address: string;
   region: string;
-  latitude?: string;
-  longitude?: string;
+  region_id?: number | null;
+  category_of_place?: string;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   created_at: string;
 }
 

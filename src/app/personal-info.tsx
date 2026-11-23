@@ -10,13 +10,21 @@ import {
   ActivityIndicator,
   Modal,
   FlatList,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import MobileFooterNav from '../components/mobile-footer';
-import { fetchUserProfile, updateProfileOnServer, fetchRegions, User } from '../services/api';
+import {
+  fetchUserProfile,
+  updateProfileOnServer,
+  fetchRegions,
+  resolveMapsUrl,
+  parseCoordinatesFromMapLink,
+  User,
+} from '../services/api';
 import { useRoleGuard } from '../hooks/useRoleGuard';
 
 export default function PersonalInfoScreen() {
@@ -36,6 +44,10 @@ export default function PersonalInfoScreen() {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [regionId, setRegionId] = useState<number | null>(null);
   
+  const [locationMode, setLocationMode] = useState<'gps' | 'link'>('gps');
+  const [mapsUrlInput, setMapsUrlInput] = useState('');
+  const [resolvingLink, setResolvingLink] = useState(false);
+
   const [regions, setRegions] = useState<any[]>([]);
   const [regionModalVisible, setRegionModalVisible] = useState(false);
 
@@ -100,13 +112,70 @@ export default function PersonalInfoScreen() {
     }
   };
 
+  const handleUrlInputChange = (text: string) => {
+    setMapsUrlInput(text);
+    if (text.trim()) {
+      const parsed = parseCoordinatesFromMapLink(text.trim());
+      if (parsed) {
+        setLatitude(parsed.latitude);
+        setLongitude(parsed.longitude);
+      }
+    }
+  };
+
+  const handleResolveMapsLink = async () => {
+    if (!mapsUrlInput.trim()) {
+      Alert.alert('تنبيه', 'يرجى إدخال رابط خرائط جوجل أولاً.');
+      return;
+    }
+
+    const clientCoords = parseCoordinatesFromMapLink(mapsUrlInput.trim());
+    if (clientCoords) {
+      setLatitude(clientCoords.latitude);
+      setLongitude(clientCoords.longitude);
+      Alert.alert('تم استخراج الإحداثيات بنجاح 🎯', `${clientCoords.latitude.toFixed(5)}, ${clientCoords.longitude.toFixed(5)}`);
+      return;
+    }
+
+    setResolvingLink(true);
+    try {
+      const res = await resolveMapsUrl(mapsUrlInput.trim());
+      if (res.success && res.latitude && res.longitude) {
+        setLatitude(res.latitude);
+        setLongitude(res.longitude);
+        Alert.alert('تم استخراج الإحداثيات بنجاح 🎯', `${res.latitude.toFixed(5)}, ${res.longitude.toFixed(5)}`);
+      } else {
+        Alert.alert('تعذر استخراج الموقع', res.message || 'لم نتمكن من قراءة الإحداثيات من هذا الرابط.');
+      }
+    } catch (e: any) {
+      Alert.alert('خطأ', e.message || 'حدث خطأ أثناء فحص الرابط');
+    } finally {
+      setResolvingLink(false);
+    }
+  };
+
+  const handleOpenInMaps = () => {
+    if (latitude && longitude) {
+      const url = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+      Linking.openURL(url).catch(() => {
+        Alert.alert('خطأ', 'تعذر فتح خرائط جوجل.');
+      });
+    }
+  };
+
+  const handleClearLocation = () => {
+    setLatitude(null);
+    setLongitude(null);
+    setMapsUrlInput('');
+  };
+
   const handleSave = async () => {
     if (!name || !phone) {
       Alert.alert('تنبيه', 'يرجى إدخال جميع البيانات المطلوبة.');
       return;
     }
     if (!latitude || !longitude) {
-      Alert.alert('تنبيه', 'تحديد موقعك الحقيقي (GPS) إلزامي. يرجى الضغط على زر تحديد الموقع.');
+      Alert.alert('تنبيه', 'تحديد موقعك الجغرافي إلزامي. يرجى التقاط موقعك بالـ GPS أو وضع رابط خرائط جوجل.');
       return;
     }
     if (!regionId) {
@@ -124,6 +193,7 @@ export default function PersonalInfoScreen() {
         shop_name: shopName,
         latitude,
         longitude,
+        location_url: mapsUrlInput.trim() || undefined,
         region_id: regionId
       });
       Alert.alert('نجاح 🌟', 'تم حفظ المعلومات الشخصية بنجاح!');
@@ -204,23 +274,108 @@ export default function PersonalInfoScreen() {
                   </TouchableOpacity>
                 </View>
 
-                {/* Big Location Button */}
-                <TouchableOpacity
-                  style={[styles.bigGpsBtn, latitude && longitude ? styles.bigGpsBtnSuccess : null]}
-                  onPress={handleGetLocation}
-                  disabled={gettingLocation}
-                >
-                  {gettingLocation ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <MaterialIcons name="my-location" size={24} color="#FFFFFF" />
-                      <Text style={styles.bigGpsBtnText}>
-                        {latitude && longitude ? 'تم تحديد الموقع بنجاح ✓' : 'تحديد موقعي الحقيقي (GPS) *'}
+                {/* Location Section */}
+                <View style={{ gap: 8, marginTop: 4, marginBottom: 8 }}>
+                  <Text style={styles.label}>الموقع الجغرافي (اللوكيشن) *</Text>
+                  
+                  {/* Mode switcher tabs */}
+                  <View style={styles.locTabs}>
+                    <TouchableOpacity
+                      style={[styles.locTab, locationMode === 'gps' && styles.locTabActive]}
+                      onPress={() => setLocationMode('gps')}
+                    >
+                      <MaterialIcons
+                        name="my-location"
+                        size={16}
+                        color={locationMode === 'gps' ? '#FFFFFF' : '#2D3C1F'}
+                      />
+                      <Text style={[styles.locTabText, locationMode === 'gps' && styles.locTabTextActive]}>
+                        موقعي الحالي (GPS)
                       </Text>
-                    </>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.locTab, locationMode === 'link' && styles.locTabActive]}
+                      onPress={() => setLocationMode('link')}
+                    >
+                      <MaterialIcons
+                        name="link"
+                        size={16}
+                        color={locationMode === 'link' ? '#FFFFFF' : '#2D3C1F'}
+                      />
+                      <Text style={[styles.locTabText, locationMode === 'link' && styles.locTabTextActive]}>
+                        رابط خرائط جوجل
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {locationMode === 'gps' ? (
+                    <TouchableOpacity
+                      style={[styles.bigGpsBtn, latitude && longitude ? styles.bigGpsBtnSuccess : null]}
+                      onPress={handleGetLocation}
+                      disabled={gettingLocation}
+                    >
+                      {gettingLocation ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <MaterialIcons name="my-location" size={22} color="#FFFFFF" />
+                          <Text style={styles.bigGpsBtnText}>
+                            {latitude && longitude ? 'إعادة التقاط موقعي الحالي (GPS)' : 'تحديد موقعي الحقيقي (GPS) *'}
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      <TextInput
+                        style={[styles.input, { height: 48, fontSize: 13 }]}
+                        placeholder="https://maps.app.goo.gl/... أو 30.1234, 31.5678"
+                        value={mapsUrlInput}
+                        onChangeText={handleUrlInputChange}
+                        placeholderTextColor="#75786E"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                      />
+                      <TouchableOpacity
+                        style={styles.resolveLinkBtn}
+                        onPress={handleResolveMapsLink}
+                        disabled={resolvingLink}
+                      >
+                        {resolvingLink ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
+                            <MaterialIcons name="search" size={18} color="#FFFFFF" />
+                            <Text style={styles.resolveLinkBtnText}>فحص واستخراج الإحداثيات من الرابط</Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    </View>
                   )}
-                </TouchableOpacity>
+
+                  {/* Selected Coordinates Status */}
+                  {latitude && longitude ? (
+                    <View style={styles.locStatusBadge}>
+                      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
+                          <MaterialIcons name="check-circle" size={18} color="#166534" />
+                          <Text style={styles.locStatusText}>
+                            تم تحديد الموقع: {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}>
+                          <TouchableOpacity onPress={handleOpenInMaps} style={styles.locMiniBtn}>
+                            <Text style={styles.locMiniBtnText}>معاينة</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={handleClearLocation} style={[styles.locMiniBtn, { borderColor: '#FCA5A5' }]}>
+                            <Text style={[styles.locMiniBtnText, { color: '#DC2626' }]}>مسح</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
 
                 {/* Phone Field */}
                 <View style={styles.fieldGroup}>
@@ -404,8 +559,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 16,
     gap: 8,
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: 4,
+    marginBottom: 4,
   },
   bigGpsBtnSuccess: {
     backgroundColor: '#4E6A34',
@@ -414,6 +569,71 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 14,
     fontWeight: 'bold',
+  },
+  locTabs: {
+    flexDirection: 'row-reverse',
+    backgroundColor: '#F0ECE1',
+    borderRadius: 12,
+    padding: 3,
+    gap: 4,
+  },
+  locTab: {
+    flex: 1,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+    gap: 6,
+  },
+  locTabActive: {
+    backgroundColor: '#2D3C1F',
+  },
+  locTabText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#2D3C1F',
+  },
+  locTabTextActive: {
+    color: '#FFFFFF',
+  },
+  resolveLinkBtn: {
+    backgroundColor: '#3E5C46',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  resolveLinkBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  locStatusBadge: {
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 12,
+    padding: 10,
+  },
+  locStatusText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#166534',
+  },
+  locMiniBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  locMiniBtnText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#0066CC',
   },
   saveBtn: {
     backgroundColor: '#2D3C1F',

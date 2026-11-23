@@ -24,6 +24,7 @@ import {
   ORDER_STATUS_LABELS,
 } from '../../services/api';
 import { AppImage } from '../../components/app-image';
+import EditCustomerModal from '../../components/edit-customer-modal';
 
 const ALL_STATUSES = [
   { key: OrderStatus.PENDING, label: ORDER_STATUS_LABELS[OrderStatus.PENDING], color: '#92400E', bg: '#FEF3C7' },
@@ -51,6 +52,7 @@ export default function AdminOrderDetailsScreen() {
   const [loading, setLoading] = useState(!order);
   const [updating, setUpdating] = useState(false);
   const [statusModalVisible, setStatusModalVisible] = useState(false);
+  const [isEditCustomerOpen, setIsEditCustomerOpen] = useState(false);
 
   useEffect(() => {
     if (!order && id) loadOrder();
@@ -119,6 +121,7 @@ export default function AdminOrderDetailsScreen() {
 
   const currentStatusObj = getStatusObj(order?.status);
   const productsList = order?.products || [];
+  const customerId = order?.user_id || order?.customer_id || order?.user?.id;
   const customerName = order?.customer || order?.customer_name || 'عميل المتجر';
   const customerPhone = order?.customer_phone || 'لا يوجد رقم هاتف';
   const customerAddress = order?.customer_address || 'توصيل عبر المتجر';
@@ -157,7 +160,28 @@ export default function AdminOrderDetailsScreen() {
 
         {/* Customer Details Card */}
         <View style={styles.cardContainer}>
-          <Text style={styles.cardSectionTitle}>بيانات العميل 👤</Text>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <Text style={[styles.cardSectionTitle, { marginBottom: 0 }]}>بيانات العميل 👤</Text>
+            {Boolean(customerId) && (
+              <TouchableOpacity
+                onPress={() => setIsEditCustomerOpen(true)}
+                style={{
+                  flexDirection: 'row-reverse',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                  backgroundColor: '#FAF9F6',
+                  borderWidth: 1,
+                  borderColor: '#2D3C1F',
+                }}
+              >
+                <MaterialIcons name="edit-location-alt" size={14} color="#2D3C1F" />
+                <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#2D3C1F' }}>تعديل اللوكيشن والبيانات</Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
           <View style={styles.customerRow}>
             <View style={styles.customerInfoGroup}>
@@ -341,6 +365,37 @@ export default function AdminOrderDetailsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* Edit Customer Modal */}
+      {Boolean(customerId) && (
+        <EditCustomerModal
+          visible={isEditCustomerOpen}
+          onClose={() => setIsEditCustomerOpen(false)}
+          customer={{
+            id: customerId,
+            name: customerName,
+            phone: customerPhone,
+            address: customerAddress,
+            latitude: order?.customer_latitude,
+            longitude: order?.customer_longitude,
+          }}
+          onCustomerUpdated={(updated) => {
+            setOrder((prev: any) =>
+              prev
+                ? {
+                    ...prev,
+                    customer: updated.name,
+                    customer_name: updated.name,
+                    customer_phone: updated.phone,
+                    customer_address: updated.address,
+                    customer_latitude: updated.latitude,
+                    customer_longitude: updated.longitude,
+                  }
+                : prev
+            );
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }

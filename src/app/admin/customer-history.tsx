@@ -24,6 +24,7 @@ import {
 	CustomerTransactionItem,
 } from "../../services/api";
 import MobileFooterNav from "../../components/mobile-footer";
+import EditCustomerModal from "../../components/edit-customer-modal";
 
 export default function AdminCustomerHistoryScreen() {
 	useRoleGuard("admin");
@@ -66,6 +67,7 @@ export default function AdminCustomerHistoryScreen() {
 	const [amountInput, setAmountInput] = useState("");
 	const [descriptionInput, setDescriptionInput] = useState("");
 	const [submitting, setSubmitting] = useState(false);
+	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
 	useEffect(() => {
 		if (customerId) {
@@ -222,7 +224,12 @@ export default function AdminCustomerHistoryScreen() {
 				<Text style={styles.headerTitle} numberOfLines={1}>
 					سجل معاملات: {customer?.name || "العميل"}
 				</Text>
-				<View style={{ width: 28 }} />
+				<TouchableOpacity
+					style={styles.iconBtn}
+					onPress={() => setIsEditModalOpen(true)}
+				>
+					<MaterialIcons name="edit" size={22} color="#2D3C1F" />
+				</TouchableOpacity>
 			</View>
 
 			<View style={styles.contentWrapper}>
@@ -367,6 +374,29 @@ export default function AdminCustomerHistoryScreen() {
 												<Text style={styles.debtBtnText}>إضافة دَيْن</Text>
 											</TouchableOpacity>
 										</View>
+
+										{/* Edit Customer & Location Button */}
+										<TouchableOpacity
+											style={{
+												flexDirection: "row-reverse",
+												alignItems: "center",
+												justifyContent: "center",
+												gap: 6,
+												backgroundColor: "#FAF9F6",
+												borderWidth: 1,
+												borderColor: "#2D3C1F",
+												paddingVertical: 10,
+												borderRadius: 12,
+												marginTop: 8,
+											}}
+											onPress={() => setIsEditModalOpen(true)}
+											activeOpacity={0.8}
+										>
+											<MaterialIcons name="edit-location-alt" size={18} color="#2D3C1F" />
+											<Text style={{ fontSize: 13, fontWeight: "bold", color: "#2D3C1F" }}>
+												تعديل بيانات العميل والموقع (GPS)
+											</Text>
+										</TouchableOpacity>
 									</View>
 								)}
 
@@ -505,6 +535,16 @@ export default function AdminCustomerHistoryScreen() {
 					</Pressable>
 				</Pressable>
 			</Modal>
+
+			{/* Edit Customer Modal */}
+			<EditCustomerModal
+				visible={isEditModalOpen}
+				onClose={() => setIsEditModalOpen(false)}
+				customer={customer}
+				onCustomerUpdated={(updated) => {
+					setCustomer((prev) => (prev ? { ...prev, ...updated } : updated));
+				}}
+			/>
 
 			<MobileFooterNav isAdmin />
 		</SafeAreaView>
