@@ -494,7 +494,10 @@ export async function fetchCategories(): Promise<Category[]> {
 }
 
 // Place real order
-export async function placeCustomerOrder(items: { product_id: number; quantity: number; unit_price: number }[], notes?: string) {
+export async function placeCustomerOrder(
+  items: { product_id: number; quantity: number; unit_price: number; is_offer?: boolean }[],
+  notes?: string
+) {
   try {
     if (!authToken) await loadSavedAuthToken();
     const headers: Record<string, string> = {
@@ -1109,7 +1112,7 @@ export async function fetchCustomersAccounts(
     const nextPage = data.customers?.next_page ?? null;
     return {
       customers: Array.isArray(items) ? items : [],
-      stats: data.stats || undefined,
+      stats: data.stats || data.globalStats || undefined,
       nextPage,
     };
   } catch (error) {

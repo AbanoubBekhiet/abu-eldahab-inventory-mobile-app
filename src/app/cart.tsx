@@ -130,6 +130,7 @@ export default function CartScreen() {
         product_id: i.product_id,
         quantity: i.quantity,
         unit_price: Number(i.price) || 0,
+        is_offer: Boolean(i.is_offer),
       }));
 
       await placeCustomerOrder(itemsPayload, notes || 'طلب خردوات ومنظفات وورقيات عبر التطبيق');

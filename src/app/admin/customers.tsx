@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import {
 	StyleSheet,
 	View,
@@ -14,7 +14,7 @@ import {
 	RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { useRoleGuard } from "../../hooks/useRoleGuard";
@@ -40,6 +40,7 @@ export default function AdminCustomersScreen() {
 	const [loading, setLoading] = useState(true);
 	const [nextPage, setNextPage] = useState<number | null>(null);
 	const [loadingMore, setLoadingMore] = useState(false);
+	const flatListRef = useRef<FlatList<CustomerAccount>>(null);
 
 	// Payment / Debt Modal State
 	const [activeCustomer, setActiveCustomer] = useState<CustomerAccount | null>(
@@ -118,9 +119,11 @@ export default function AdminCustomersScreen() {
 		]);
 	};
 
-	useEffect(() => {
-		loadCustomers(1);
-	}, [search]);
+	useFocusEffect(
+		useCallback(() => {
+			loadCustomers(1);
+		}, [search]),
+	);
 
 	const [refreshing, setRefreshing] = useState(false);
 	const onRefresh = useCallback(async () => {
@@ -190,8 +193,9 @@ export default function AdminCustomersScreen() {
 			if (res.success) {
 				Alert.alert("تم بنجاح 🌟", res.message);
 				setActiveCustomer(null);
-				// Refresh customer list
-				loadCustomers(1);
+				// Refresh customer list and scroll to top so updated customer is visible first
+				await loadCustomers(1);
+				flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
 			} else {
 				Alert.alert("خطأ", res.message);
 			}
@@ -278,7 +282,7 @@ export default function AdminCustomersScreen() {
 							onPress={() => openTransactionModal(cust, "payment")}
 						>
 							<MaterialIcons name="payments" size={18} color="#FFFFFF" />
-							<Text style={styles.payBtnText}>تنزيل حساب (سداد)</Text>
+							<Text style={styles.payBtnText}>تنزيل حساب</Text>
 						</TouchableOpacity>
 
 						<TouchableOpacity
@@ -363,6 +367,7 @@ export default function AdminCustomersScreen() {
 					</View>
 				) : (
 					<FlatList
+						ref={flatListRef}
 						refreshControl={
 							<RefreshControl
 								refreshing={refreshing}
