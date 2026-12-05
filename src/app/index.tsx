@@ -283,7 +283,9 @@ export default function MobileHomeScreen() {
 		const targetId = Number(product.id);
 		const existing = cartItems.find((i) => Number(i.product_id) === targetId);
 		const currentQty = existing?.quantity || 0;
-		const maxAllowed = product.max_app_order_quantity;
+		const activeOffer = product.active_offer;
+		const effectivePrice = activeOffer ? Number(activeOffer.offer_price) : (Number(product.price) || 0);
+		const maxAllowed = activeOffer?.offer_max_quantity ?? product.max_app_order_quantity;
 		const maxAllowedNum = Number(maxAllowed);
 
 		// Only enforce limits for customers — admins/sub-admins have no restrictions
@@ -310,7 +312,7 @@ export default function MobileHomeScreen() {
 			if (idx > -1) {
 				const updated = [...prev];
 				let newQty = updated[idx].quantity + 1;
-				const maxLimit = product.max_app_order_quantity;
+				const maxLimit = maxAllowed;
 				const maxLimitNum = Number(maxLimit);
 				if (maxLimit !== null && maxLimit !== undefined && !isNaN(maxLimitNum) && maxLimitNum > 0) {
 					if (newQty > maxLimitNum) newQty = maxLimitNum;
@@ -324,12 +326,12 @@ export default function MobileHomeScreen() {
 						id: targetId,
 						product_id: targetId,
 						name: product.name,
-						price: Number(product.price) || 0,
+						price: effectivePrice,
 						quantity: 1,
 						image_url: product.image_url,
 						category_name: product.category_name,
-						max_app_order_quantity: product.max_app_order_quantity,
-						is_offer: false,
+						max_app_order_quantity: maxAllowed,
+						is_offer: Boolean(activeOffer),
 					},
 				];
 			}
@@ -337,8 +339,8 @@ export default function MobileHomeScreen() {
 
 		// Persist to storage
 		const updatedCart = await addProductToCart(product, 1, {
-			isOffer: false,
-			unitPrice: Number(product.price) || 0,
+			isOffer: Boolean(activeOffer),
+			unitPrice: effectivePrice,
 		});
 		setCartItems([...updatedCart]);
 		Toast.show({ type: 'success', text1: 'السلة', text2: 'تم إضافة المنتج للسلة بنجاح' });
@@ -723,7 +725,11 @@ export default function MobileHomeScreen() {
 					const itemId = Number(item.id);
 					const cartItem = cartItems.find((i) => Number(i.product_id) === itemId);
 					const qtyInCart = cartItem?.quantity || 0;
-					const displayPrice = (Number(item.price) || 0).toFixed(2);
+					const activeOffer = item.active_offer;
+					const effectivePrice = activeOffer ? Number(activeOffer.offer_price) : (Number(item.price) || 0);
+					const originalPrice = activeOffer ? Number(activeOffer.original_price || item.price) : 0;
+					const effectiveMaxLimit = activeOffer?.offer_max_quantity ?? item.max_app_order_quantity;
+					const displayPrice = effectivePrice.toFixed(2);
 					const isFav = favoriteIds.includes(itemId);
 					const isOutOfStock = Number(item.stock) <= 0;
 
@@ -759,6 +765,13 @@ export default function MobileHomeScreen() {
 									iconName="shopping-basket"
 									iconSize={36}
 								/>
+								{activeOffer && (
+									<View style={styles.productOfferBadge}>
+										<Text style={styles.productOfferBadgeText}>
+											{activeOffer.discount_percentage > 0 ? `خصم ${activeOffer.discount_percentage}%` : 'عرض خاص'}
+										</Text>
+									</View>
+								)}
 								{isOutOfStock && (
 									<View style={styles.outOfStockOverlay}>
 										<Text style={styles.outOfStockText}>نفذت الكمية</Text>
@@ -772,15 +785,20 @@ export default function MobileHomeScreen() {
 							</Text>
 
 							{/* Purchase limit badge */}
-							{item.max_app_order_quantity && item.max_app_order_quantity > 0 && (
+							{effectiveMaxLimit && effectiveMaxLimit > 0 && (
 								<View style={styles.limitBadge}>
 									<MaterialIcons name="info-outline" size={10} color="#92400E" />
-									<Text style={styles.limitBadgeText}>حد الشراء: {item.max_app_order_quantity}</Text>
+									<Text style={styles.limitBadgeText}>حد الشراء: {effectiveMaxLimit}</Text>
 								</View>
 							)}
 
 							<View style={styles.priceRow}>
-								<Text style={styles.priceText}>{displayPrice} ج.م</Text>
+								<View style={{ flexDirection: 'row-reverse', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+									<Text style={[styles.priceText, activeOffer && { color: '#2D3C1F' }]}>{displayPrice} ج.م</Text>
+									{activeOffer && originalPrice > effectivePrice && (
+										<Text style={styles.oldPriceText}>{originalPrice.toFixed(2)} ج.م</Text>
+									)}
+								</View>
 							</View>
 
 							{qtyInCart === 0 ? (
@@ -1372,6 +1390,21 @@ const styles = StyleSheet.create({
 		color: "#BA1A1A",
 		textDecorationLine: "line-through",
 		fontWeight: "600",
+	},
+	productOfferBadge: {
+		position: 'absolute',
+		bottom: 6,
+		left: 6,
+		backgroundColor: '#BA1A1A',
+		paddingHorizontal: 6,
+		paddingVertical: 2,
+		borderRadius: 6,
+		zIndex: 10,
+	},
+	productOfferBadgeText: {
+		fontSize: 9,
+		fontWeight: 'bold',
+		color: '#FFFFFF',
 	},
 	outOfStockOverlay: {
 		position: 'absolute',

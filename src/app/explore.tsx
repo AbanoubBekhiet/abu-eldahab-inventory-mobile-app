@@ -187,9 +187,10 @@ export default function ShopExploreScreen() {
     const targetId = Number(product.id);
     const existing = cartItems.find((i) => Number(i.product_id) === targetId);
     const currentQty = existing?.quantity || 0;
-    const maxAllowed = product.max_app_order_quantity;
+    const activeOffer = product.active_offer;
+    const maxAllowed = activeOffer?.offer_max_quantity ?? product.max_app_order_quantity;
     const maxAllowedNum = Number(maxAllowed);
-    const basePrice = Number(product.price) || 0;
+    const effectivePrice = activeOffer ? Number(activeOffer.offer_price) : (Number(product.price) || 0);
 
     // Only enforce limits for customers — admins/sub-admins have no restrictions
     if (!isAdminOrSubAdmin(userProfile)) {
@@ -211,7 +212,7 @@ export default function ShopExploreScreen() {
 
     const productForCart: Product = {
       ...product,
-      price: basePrice,
+      price: effectivePrice,
       max_app_order_quantity: maxAllowed,
     };
 
@@ -221,7 +222,7 @@ export default function ShopExploreScreen() {
       if (idx > -1) {
         const updated = [...prev];
         let newQty = updated[idx].quantity + 1;
-        const maxLimit = product.max_app_order_quantity;
+        const maxLimit = maxAllowed;
         const maxLimitNum = Number(maxLimit);
         if (maxLimit !== null && maxLimit !== undefined && !isNaN(maxLimitNum) && maxLimitNum > 0) {
           if (newQty > maxLimitNum) newQty = maxLimitNum;
@@ -235,21 +236,21 @@ export default function ShopExploreScreen() {
             id: targetId,
             product_id: targetId,
             name: product.name,
-            price: basePrice,
+            price: effectivePrice,
             quantity: 1,
             image_url: product.image_url,
             category_name: product.category_name,
             max_app_order_quantity: maxAllowed,
-            is_offer: false,
+            is_offer: Boolean(activeOffer),
           },
         ];
       }
     });
 
-    // Persist to storage - normal search/explore adds at base price
+    // Persist to storage - automatically apply offer price if an active offer exists
     const updatedCart = await addProductToCart(productForCart, 1, {
-      isOffer: false,
-      unitPrice: basePrice,
+      isOffer: Boolean(activeOffer),
+      unitPrice: effectivePrice,
     });
     setCartItems([...updatedCart]);
     Toast.show({ type: 'success', text1: 'السلة', text2: 'تم إضافة المنتج للسلة بنجاح' });
@@ -408,7 +409,11 @@ export default function ShopExploreScreen() {
           const isFav = favoriteIds.includes(itemId);
           const cartItem = cartItems.find((i) => Number(i.product_id) === itemId);
           const qtyInCart = cartItem?.quantity || 0;
-          const hasOffer = Boolean(item.active_offer);
+          const activeOffer = item.active_offer;
+          const hasOffer = Boolean(activeOffer);
+          const effectivePrice = activeOffer ? Number(activeOffer.offer_price) : (Number(item.price) || 0);
+          const originalPrice = activeOffer ? Number(activeOffer.original_price || item.price) : 0;
+          const effectiveMaxLimit = activeOffer?.offer_max_quantity ?? item.max_app_order_quantity;
           const isOutOfStock = Number(item.stock) <= 0;
 
           return (
@@ -437,13 +442,21 @@ export default function ShopExploreScreen() {
               </View>
 
               <View style={styles.imageContainer}>
-                {item.max_app_order_quantity ? (
+                {effectiveMaxLimit ? (
                   <View style={styles.limitBadge}>
                     <Text style={styles.limitBadgeText} numberOfLines={1}>
-                      حد: {item.max_app_order_quantity} قطعة
+                      حد: {effectiveMaxLimit} قطعة
                     </Text>
                   </View>
                 ) : null}
+
+                {hasOffer && (
+                  <View style={styles.offerDiscountBadge}>
+                    <Text style={styles.offerDiscountText}>
+                      {activeOffer!.discount_percentage > 0 ? `خصم ${activeOffer!.discount_percentage}%` : 'عرض خاص'}
+                    </Text>
+                  </View>
+                )}
 
                 <AppImage
                   uri={item.image_url}
@@ -464,7 +477,12 @@ export default function ShopExploreScreen() {
                 {item.name}
               </Text>
 
-              <Text style={styles.productPrice}>{(Number(item.price) || 0).toFixed(2)} ج.م</Text>
+              <View style={styles.priceRow}>
+                <Text style={[styles.productPrice, { marginTop: 0, marginBottom: 0 }]}>{effectivePrice.toFixed(2)} ج.م</Text>
+                {hasOffer && originalPrice > effectivePrice && (
+                  <Text style={styles.oldPriceText}>{originalPrice.toFixed(2)} ج.م</Text>
+                )}
+              </View>
 
               {/* Add to Cart Button or Stepper Controls */}
               {qtyInCart === 0 ? (

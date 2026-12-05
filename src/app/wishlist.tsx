@@ -95,7 +95,9 @@ export default function WishlistScreen() {
     const targetId = Number(product.id);
     const existing = cartItems.find((i) => Number(i.product_id) === targetId);
     const currentQty = existing?.quantity || 0;
-    const maxAllowed = product.max_app_order_quantity;
+    const activeOffer = product.active_offer;
+    const effectivePrice = activeOffer ? Number(activeOffer.offer_price) : (Number(product.price) || 0);
+    const maxAllowed = activeOffer?.offer_max_quantity ?? product.max_app_order_quantity;
     const maxAllowedNum = Number(maxAllowed);
 
     if (!isAdminOrSubAdmin(userProfile)) {
@@ -120,7 +122,7 @@ export default function WishlistScreen() {
       if (idx > -1) {
         const updated = [...prev];
         let newQty = updated[idx].quantity + 1;
-        const maxLimit = product.max_app_order_quantity;
+        const maxLimit = maxAllowed;
         const maxLimitNum = Number(maxLimit);
         if (maxLimit !== null && maxLimit !== undefined && !isNaN(maxLimitNum) && maxLimitNum > 0) {
           if (newQty > maxLimitNum) newQty = maxLimitNum;
@@ -134,20 +136,20 @@ export default function WishlistScreen() {
             id: targetId,
             product_id: targetId,
             name: product.name,
-            price: Number(product.price) || 0,
+            price: effectivePrice,
             quantity: 1,
             image_url: product.image_url,
             category_name: product.category_name,
-            max_app_order_quantity: product.max_app_order_quantity,
-            is_offer: false,
+            max_app_order_quantity: maxAllowed,
+            is_offer: Boolean(activeOffer),
           },
         ];
       }
     });
 
     const updatedCart = await addProductToCart(product, 1, {
-      isOffer: false,
-      unitPrice: Number(product.price) || 0,
+      isOffer: Boolean(activeOffer),
+      unitPrice: effectivePrice,
     });
     setCartItems([...updatedCart]);
     Toast.show({ type: 'success', text1: 'السلة', text2: 'تم إضافة المنتج للسلة بنجاح' });
@@ -235,6 +237,9 @@ export default function WishlistScreen() {
               const itemId = Number(item.id);
               const cartItem = cartItems.find((i) => Number(i.product_id) === itemId);
               const qtyInCart = cartItem?.quantity || 0;
+              const activeOffer = item.active_offer;
+              const effectivePrice = activeOffer ? Number(activeOffer.offer_price) : (Number(item.price) || 0);
+              const originalPrice = activeOffer ? Number(activeOffer.original_price || item.price) : 0;
               const isOutOfStock = Number(item.stock) <= 0;
 
               return (
@@ -266,6 +271,14 @@ export default function WishlistScreen() {
                       iconSize={36}
                     />
 
+                    {activeOffer && (
+                      <View style={styles.offerDiscountBadge}>
+                        <Text style={styles.offerDiscountText}>
+                          {activeOffer.discount_percentage > 0 ? `خصم ${activeOffer.discount_percentage}%` : 'عرض خاص'}
+                        </Text>
+                      </View>
+                    )}
+
                     {isOutOfStock && (
                       <View style={styles.outOfStockOverlay}>
                         <Text style={styles.outOfStockText}>نفذت الكمية</Text>
@@ -277,7 +290,12 @@ export default function WishlistScreen() {
                   <Text style={styles.productTitle} numberOfLines={2}>
                     {item.name}
                   </Text>
-                  <Text style={styles.priceText}>{(Number(item.price) || 0).toFixed(2)} ج.م</Text>
+                  <View style={styles.priceRow}>
+                    <Text style={[styles.priceText, { marginVertical: 0 }, activeOffer && { color: '#2D3C1F' }]}>{effectivePrice.toFixed(2)} ج.م</Text>
+                    {activeOffer && originalPrice > effectivePrice && (
+                      <Text style={styles.oldPriceText}>{originalPrice.toFixed(2)} ج.م</Text>
+                    )}
+                  </View>
 
                   {/* Add to Cart Button or Stepper Controls */}
                   {qtyInCart === 0 ? (
@@ -417,12 +435,40 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     marginVertical: 2,
   },
+  priceRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'baseline',
+    gap: 6,
+    flexWrap: 'wrap',
+    marginVertical: 4,
+  },
   priceText: {
     fontSize: 15,
     fontWeight: 'bold',
     color: '#1F1B13',
     textAlign: 'right',
     marginVertical: 4,
+  },
+  oldPriceText: {
+    fontSize: 11,
+    color: '#BA1A1A',
+    textDecorationLine: 'line-through',
+    fontWeight: '600',
+  },
+  offerDiscountBadge: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    backgroundColor: '#BA1A1A',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    zIndex: 10,
+  },
+  offerDiscountText: {
+    fontSize: 9,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
   },
   addButton: {
     backgroundColor: '#2D3C1F',
