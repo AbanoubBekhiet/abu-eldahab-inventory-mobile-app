@@ -57,6 +57,8 @@ export default function EditCustomerModal({
   const [address, setAddress] = useState('');
   const [categoryOfPlace, setCategoryOfPlace] = useState('');
   const [regionId, setRegionId] = useState<number | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   // Location fields
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -90,6 +92,8 @@ export default function EditCustomerModal({
       setLatitude(lat && !isNaN(lat) ? lat : null);
       setLongitude(lng && !isNaN(lng) ? lng : null);
       setMapsUrlInput('');
+      setNewPassword('');
+      setShowNewPassword(false);
 
       loadRegions();
     }
@@ -224,6 +228,10 @@ export default function EditCustomerModal({
       Alert.alert('تنبيه', 'رقم الهاتف مطلوب.');
       return;
     }
+    if (newPassword.trim() && newPassword.trim().length < 6) {
+      Alert.alert('تنبيه', 'كلمة السر الجديدة يجب أن لا تقل عن 6 أحرف.');
+      return;
+    }
     if (!customer?.id) return;
 
     setSaving(true);
@@ -239,6 +247,9 @@ export default function EditCustomerModal({
         latitude: latitude ?? null,
         longitude: longitude ?? null,
       };
+      if (newPassword.trim()) {
+        payload.password = newPassword.trim();
+      }
 
       if (mapsUrlInput.trim() && (!latitude || !longitude)) {
         payload.location_url = mapsUrlInput.trim();
@@ -373,6 +384,32 @@ export default function EditCustomerModal({
                 onChangeText={setCategoryOfPlace}
                 placeholderTextColor="#9A978F"
               />
+            </View>
+
+            {/* Optional New Password */}
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>كلمة سر جديدة للعميل (اختياري)</Text>
+              <View style={{ position: 'relative', justifyContent: 'center' }}>
+                <TextInput
+                  style={[styles.input, { paddingLeft: 44 }]}
+                  placeholder="اتركه فارغاً للإبقاء على كلمة السر الحالية"
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry={!showNewPassword}
+                  autoCapitalize="none"
+                  placeholderTextColor="#9A978F"
+                />
+                <TouchableOpacity
+                  onPress={() => setShowNewPassword((prev) => !prev)}
+                  style={{ position: 'absolute', left: 12, padding: 4 }}
+                >
+                  <MaterialIcons
+                    name={showNewPassword ? 'visibility-off' : 'visibility'}
+                    size={20}
+                    color="#75786E"
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 

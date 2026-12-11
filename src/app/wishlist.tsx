@@ -287,7 +287,7 @@ export default function WishlistScreen() {
                   </View>
 
                   <Text style={styles.categoryName}>{item.category_name || "خردوات ومنظفات وورقيات"}</Text>
-                  <Text style={styles.productTitle} numberOfLines={2}>
+                  <Text style={styles.productTitle}>
                     {item.name}
                   </Text>
                   <View style={styles.priceRow}>

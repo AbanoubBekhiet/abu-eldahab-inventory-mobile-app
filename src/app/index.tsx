@@ -79,6 +79,10 @@ export default function MobileHomeScreen() {
 	// Logo URL
 	const logoUrl = getSettingsLogoUrl();
 
+	// Main FlatList & Products Section Scroll Ref
+	const mainFlatListRef = React.useRef<FlatList>(null);
+	const productsSectionYRef = React.useRef<number>(0);
+
 	// Offers Carousel Auto-Advance State & Refs
 	const offersCarouselRef = React.useRef<FlatList>(null);
 	const carouselTimerRef = React.useRef<any>(null);
@@ -238,6 +242,16 @@ export default function MobileHomeScreen() {
 			}
 		}
 	};
+
+	const handleSelectCategory = useCallback((categoryId: string | number) => {
+		setSelectedCategory(categoryId);
+		setTimeout(() => {
+			mainFlatListRef.current?.scrollToOffset({
+				offset: Math.max(0, productsSectionYRef.current - 12),
+				animated: true,
+			});
+		}, 80);
+	}, []);
 
 	const loadMoreProducts = async () => {
 		if (!nextPage || loadingMore || loading) return;
@@ -399,10 +413,12 @@ export default function MobileHomeScreen() {
 	};
 
 	const totalCartItems = cartItems.length;
+	const selectedCategoryObj = categories.find((c) => Number(c.id) === Number(selectedCategory));
 
 	return (
 		<SafeAreaView style={styles.container}>
 			<FlatList
+				ref={mainFlatListRef}
 				refreshControl={
 					<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#2E5A44"]} />
 				}
@@ -450,45 +466,6 @@ export default function MobileHomeScreen() {
 								)}
 							</TouchableOpacity>
 						</View>
-
-						{/* Admin Mode Notice & Return Bar */}
-						{isAdminOrSubAdmin(userProfile) && (
-							<TouchableOpacity
-								style={styles.adminModeNoticeBar}
-								onPress={() => {
-									Alert.alert(
-										'لوحة الإدارة',
-										'أنت تتصفح بوضع العميل. هل تريد العودة إلى لوحة تحكم الأدمن؟',
-										[
-											{ text: 'إلغاء', style: 'cancel' },
-											{
-												text: 'العودة للإدارة 👑',
-												style: 'default',
-												onPress: async () => {
-													await setActiveAppMode('admin');
-													router.replace('/admin');
-												},
-											},
-										]
-									);
-								}}
-								activeOpacity={0.8}
-							>
-								<View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
-									<View style={styles.adminCrownCircle}>
-										<MaterialIcons name="admin-panel-settings" size={18} color="#FFFFFF" />
-									</View>
-									<View style={{ alignItems: 'flex-end' }}>
-										<Text style={styles.adminModeNoticeTitle}>أنت تتصفح بوضع العميل 🛍️</Text>
-										<Text style={styles.adminModeNoticeSub}>اضغط هنا للعودة إلى لوحة تحكم الأدمن</Text>
-									</View>
-								</View>
-								<View style={styles.adminModeNoticeBtn}>
-									<MaterialIcons name="dashboard" size={14} color="#1E3E2B" />
-									<Text style={styles.adminModeNoticeBtnText}>لوحة الإدارة</Text>
-								</View>
-							</TouchableOpacity>
-						)}
 
 						{/* Offers Carousel / FMCG Wholesale Banner */}
 						{activeOffers.length > 0 ? (
@@ -644,7 +621,7 @@ export default function MobileHomeScreen() {
 
 						{/* Categories Horizontal Slider */}
 						<View style={styles.sectionHeaderRow}>
-							<TouchableOpacity onPress={() => router.push('/explore')}>
+							<TouchableOpacity onPress={() => handleSelectCategory('all')}>
 								<Text style={styles.seeAllText}>عرض الكل</Text>
 							</TouchableOpacity>
 							<Text style={styles.sectionTitle}>الأقسام والفئات</Text>
@@ -657,32 +634,62 @@ export default function MobileHomeScreen() {
 										styles.categoryItem,
 										selectedCategory === "all" && styles.categoryItemActive,
 									]}
-									onPress={() => router.push({ pathname: '/explore', params: { categoryId: 'all' } })}
+									onPress={() => handleSelectCategory('all')}
 								>
-									<View style={styles.categoryIconCircle}>
+									<View
+										style={[
+											styles.categoryIconCircle,
+											selectedCategory === "all" && styles.categoryIconCircleActive,
+										]}
+									>
 										<MaterialIcons name="shopping-basket" size={32} color="#2D3C1F" />
 									</View>
-									<Text style={styles.categoryItemLabel}>الكل</Text>
+									<Text
+										style={[
+											styles.categoryItemLabel,
+											selectedCategory === "all" && styles.categoryItemLabelActive,
+										]}
+									>
+										الكل
+									</Text>
 								</TouchableOpacity>
 
-								{categories.map((cat) => (
-									<TouchableOpacity
-										key={cat.id}
-										style={[
-											styles.categoryItem,
-											selectedCategory === cat.id && styles.categoryItemActive,
-										]}
-										onPress={() => router.push({ pathname: '/explore', params: { categoryId: cat.id } })}
-									>
-										<AppImage
-											uri={cat.image_url}
-											style={styles.categoryIconCircle}
-											iconName="shopping-basket"
-											iconSize={48}
-										/>
-										<Text style={styles.categoryItemLabel} numberOfLines={1}>{cat.name}</Text>
-									</TouchableOpacity>
-								))}
+								{categories.map((cat) => {
+									const isSelected = Number(selectedCategory) === Number(cat.id);
+									return (
+										<TouchableOpacity
+											key={cat.id}
+											style={[
+												styles.categoryItem,
+												isSelected && styles.categoryItemActive,
+											]}
+											onPress={() => handleSelectCategory(cat.id)}
+										>
+											<View
+												style={[
+													styles.categoryIconCircle,
+													isSelected && styles.categoryIconCircleActive,
+												]}
+											>
+												<AppImage
+													uri={cat.image_url}
+													style={{ width: "100%", height: "100%" }}
+													iconName="shopping-basket"
+													iconSize={48}
+												/>
+											</View>
+											<Text
+												style={[
+													styles.categoryItemLabel,
+													isSelected && styles.categoryItemLabelActive,
+												]}
+												numberOfLines={1}
+											>
+												{cat.name}
+											</Text>
+										</TouchableOpacity>
+									);
+								})}
 							</View>
 						</View>
 
@@ -698,8 +705,22 @@ export default function MobileHomeScreen() {
 						</View>
 
 						{/* Products Section Header */}
-						<View style={styles.sectionHeaderRow}>
-							<Text style={styles.sectionTitle}>أحدث الخردوات والمنظفات والورقيات</Text>
+						<View
+							style={styles.sectionHeaderRow}
+							onLayout={(e) => {
+								productsSectionYRef.current = e.nativeEvent.layout.y;
+							}}
+						>
+							{selectedCategory !== "all" ? (
+								<TouchableOpacity onPress={() => handleSelectCategory("all")}>
+									<Text style={styles.seeAllText}>عرض الكل</Text>
+								</TouchableOpacity>
+							) : (
+								<View />
+							)}
+							<Text style={styles.sectionTitle}>
+								{selectedCategoryObj ? selectedCategoryObj.name : "أحدث الخردوات والمنظفات والورقيات"}
+							</Text>
 						</View>
 
 						{loading && (
@@ -734,100 +755,104 @@ export default function MobileHomeScreen() {
 					const isOutOfStock = Number(item.stock) <= 0;
 
 					return (
-						<View style={[styles.productCard, { width: "48%", marginBottom: 0 }]}>
-							{/* Card Header: Unit Badge & Favorite Heart Button above the image */}
-							<View style={styles.cardHeaderRow}>
-								{item.unit ? (
-									<View style={styles.unitBadge}>
-										<Text style={styles.unitBadgeText} numberOfLines={1}>
-											{item.unit}{item.number_of_items_in_unit && item.number_of_items_in_unit > 1 ? ` (${item.number_of_items_in_unit} قطعة)` : ''}
-										</Text>
-									</View>
-								) : <View style={{ width: 1 }} />}
+						<View style={[styles.productCard, { width: "48%", marginBottom: 0, justifyContent: "space-between" }]}>
+							<View>
+								{/* Card Header: Unit Badge & Favorite Heart Button above the image */}
+								<View style={styles.cardHeaderRow}>
+									{item.unit ? (
+										<View style={styles.unitBadge}>
+											<Text style={styles.unitBadgeText}>
+												{item.unit}{item.number_of_items_in_unit && item.number_of_items_in_unit > 1 ? ` (${item.number_of_items_in_unit} قطعة)` : ''}
+											</Text>
+										</View>
+									) : <View style={{ width: 1 }} />}
 
-								<TouchableOpacity
-									style={styles.heartButton}
-									hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-									onPress={() => handleToggleFavorite(itemId)}
-								>
-									<MaterialIcons
-										name={isFav ? "favorite" : "favorite-border"}
-										size={18}
-										color={isFav ? "#BA1A1A" : "#75786E"}
-									/>
-								</TouchableOpacity>
-							</View>
-
-							<View style={styles.imagePlaceholder}>
-								<AppImage
-									uri={item.image_url}
-									style={[styles.productImage, isOutOfStock && { opacity: 0.4 }]}
-									iconName="shopping-basket"
-									iconSize={36}
-								/>
-								{activeOffer && (
-									<View style={styles.productOfferBadge}>
-										<Text style={styles.productOfferBadgeText}>
-											{activeOffer.discount_percentage > 0 ? `خصم ${activeOffer.discount_percentage}%` : 'عرض خاص'}
-										</Text>
-									</View>
-								)}
-								{isOutOfStock && (
-									<View style={styles.outOfStockOverlay}>
-										<Text style={styles.outOfStockText}>نفذت الكمية</Text>
-									</View>
-								)}
-							</View>
-
-							<Text style={styles.categoryName}>{item.category_name || "خردوات ومنظفات وورقيات"}</Text>
-							<Text style={styles.productTitle} numberOfLines={2}>
-								{item.name}
-							</Text>
-
-							{/* Purchase limit badge */}
-							{effectiveMaxLimit && effectiveMaxLimit > 0 && (
-								<View style={styles.limitBadge}>
-									<MaterialIcons name="info-outline" size={10} color="#92400E" />
-									<Text style={styles.limitBadgeText}>حد الشراء: {effectiveMaxLimit}</Text>
+									<TouchableOpacity
+										style={styles.heartButton}
+										hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+										onPress={() => handleToggleFavorite(itemId)}
+									>
+										<MaterialIcons
+											name={isFav ? "favorite" : "favorite-border"}
+											size={18}
+											color={isFav ? "#BA1A1A" : "#75786E"}
+										/>
+									</TouchableOpacity>
 								</View>
-							)}
 
-							<View style={styles.priceRow}>
-								<View style={{ flexDirection: 'row-reverse', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-									<Text style={[styles.priceText, activeOffer && { color: '#2D3C1F' }]}>{displayPrice} ج.م</Text>
-									{activeOffer && originalPrice > effectivePrice && (
-										<Text style={styles.oldPriceText}>{originalPrice.toFixed(2)} ج.م</Text>
+								<View style={styles.imagePlaceholder}>
+									<AppImage
+										uri={item.image_url}
+										style={[styles.productImage, isOutOfStock && { opacity: 0.4 }]}
+										iconName="shopping-basket"
+										iconSize={36}
+									/>
+									{activeOffer && (
+										<View style={styles.productOfferBadge}>
+											<Text style={styles.productOfferBadgeText}>
+												{activeOffer.discount_percentage > 0 ? `خصم ${activeOffer.discount_percentage}%` : 'عرض خاص'}
+											</Text>
+										</View>
+									)}
+									{isOutOfStock && (
+										<View style={styles.outOfStockOverlay}>
+											<Text style={styles.outOfStockText}>نفذت الكمية</Text>
+										</View>
 									)}
 								</View>
+
+								<Text style={styles.categoryName}>{item.category_name || "خردوات ومنظفات وورقيات"}</Text>
+								<Text style={styles.productTitle}>
+									{item.name}
+								</Text>
 							</View>
 
-							{qtyInCart === 0 ? (
-								<TouchableOpacity
-									style={[styles.addButton, isOutOfStock && { backgroundColor: '#EAE1D5', borderColor: '#EAE1D5' }]}
-									onPress={() => handleAddToCart(item)}
-									disabled={isOutOfStock}
-								>
-									<Text style={[styles.addButtonText, isOutOfStock && { color: '#75786E' }]}>
-										{isOutOfStock ? 'غير متوفر' : '+ إضافة للسلة'}
-									</Text>
-								</TouchableOpacity>
-							) : (
-								<View style={styles.qtyControlRow}>
-									<TouchableOpacity
-										style={styles.qtyBtn}
-										onPress={() => handleUpdateCartQty(item.id, -1)}
-									>
-										<MaterialIcons name="remove" size={14} color="#1F1B13" />
-									</TouchableOpacity>
-									<Text style={styles.qtyNumber}>{qtyInCart}</Text>
-									<TouchableOpacity
-										style={styles.qtyBtnAdd}
-										onPress={() => handleUpdateCartQty(item.id, 1)}
-									>
-										<MaterialIcons name="add" size={14} color="#FFF" />
-									</TouchableOpacity>
+							<View>
+								{/* Purchase limit badge */}
+								{effectiveMaxLimit && effectiveMaxLimit > 0 && (
+									<View style={styles.limitBadge}>
+										<MaterialIcons name="info-outline" size={10} color="#92400E" />
+										<Text style={styles.limitBadgeText}>حد الشراء: {effectiveMaxLimit}</Text>
+									</View>
+								)}
+
+								<View style={styles.priceRow}>
+									<View style={{ flexDirection: 'row-reverse', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+										<Text style={[styles.priceText, activeOffer && { color: '#2D3C1F' }]}>{displayPrice} ج.م</Text>
+										{activeOffer && originalPrice > effectivePrice && (
+											<Text style={styles.oldPriceText}>{originalPrice.toFixed(2)} ج.م</Text>
+										)}
+									</View>
 								</View>
-							)}
+
+								{qtyInCart === 0 ? (
+									<TouchableOpacity
+										style={[styles.addButton, isOutOfStock && { backgroundColor: '#EAE1D5', borderColor: '#EAE1D5' }]}
+										onPress={() => handleAddToCart(item)}
+										disabled={isOutOfStock}
+									>
+										<Text style={[styles.addButtonText, isOutOfStock && { color: '#75786E' }]}>
+											{isOutOfStock ? 'غير متوفر' : '+ إضافة للسلة'}
+										</Text>
+									</TouchableOpacity>
+								) : (
+									<View style={styles.qtyControlRow}>
+										<TouchableOpacity
+											style={styles.qtyBtn}
+											onPress={() => handleUpdateCartQty(item.id, -1)}
+										>
+											<MaterialIcons name="remove" size={14} color="#1F1B13" />
+										</TouchableOpacity>
+										<Text style={styles.qtyNumber}>{qtyInCart}</Text>
+										<TouchableOpacity
+											style={styles.qtyBtnAdd}
+											onPress={() => handleUpdateCartQty(item.id, 1)}
+										>
+											<MaterialIcons name="add" size={14} color="#FFF" />
+										</TouchableOpacity>
+									</View>
+								)}
+							</View>
 						</View>
 					);
 				}}
@@ -1075,6 +1100,15 @@ const styles = StyleSheet.create({
 		marginBottom: 4,
 	},
 	categoryItemActive: {},
+	categoryIconCircleActive: {
+		borderColor: "#2D3C1F",
+		borderWidth: 2,
+		backgroundColor: "#EEF4F1",
+	},
+	categoryItemLabelActive: {
+		color: "#2D3C1F",
+		fontWeight: "bold",
+	},
 	categoryIconCircle: {
 		width: "100%",
 		height: 115,
@@ -1150,6 +1184,7 @@ const styles = StyleSheet.create({
 		borderColor: "#D4EAB7",
 		alignItems: "center",
 		justifyContent: "center",
+		flexShrink: 1,
 	},
 	unitBadgeText: {
 		fontSize: 10,

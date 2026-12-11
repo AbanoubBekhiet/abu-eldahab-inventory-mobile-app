@@ -21,17 +21,17 @@ import {
   updateOrderStatus,
   Order,
   OrderStatus,
-  ORDER_STATUS_LABELS,
+  getOrderStatusInfo,
 } from '../../services/api';
 import { AppImage } from '../../components/app-image';
 import EditCustomerModal from '../../components/edit-customer-modal';
 
 const ALL_STATUSES = [
-  { key: OrderStatus.PENDING, label: ORDER_STATUS_LABELS[OrderStatus.PENDING], color: '#92400E', bg: '#FEF3C7' },
-  { key: OrderStatus.CONFIRMED, label: ORDER_STATUS_LABELS[OrderStatus.CONFIRMED], color: '#166534', bg: '#DCFCE7' },
-  { key: OrderStatus.SHIPPED, label: ORDER_STATUS_LABELS[OrderStatus.SHIPPED], color: '#1E40AF', bg: '#DBEAFE' },
-  { key: OrderStatus.DELIVERED, label: ORDER_STATUS_LABELS[OrderStatus.DELIVERED], color: '#2D3C1F', bg: '#D4EAB7' },
-  { key: OrderStatus.CANCELLED, label: ORDER_STATUS_LABELS[OrderStatus.CANCELLED], color: '#991B1B', bg: '#FEE2E2' },
+  getOrderStatusInfo(OrderStatus.PENDING),
+  getOrderStatusInfo(OrderStatus.CONFIRMED),
+  getOrderStatusInfo(OrderStatus.SHIPPED),
+  getOrderStatusInfo(OrderStatus.DELIVERED),
+  getOrderStatusInfo(OrderStatus.CANCELLED),
 ];
 
 export default function AdminOrderDetailsScreen() {
@@ -79,18 +79,21 @@ export default function AdminOrderDetailsScreen() {
     if (!order) return;
     setUpdating(true);
     try {
-      await updateOrderStatus(order.raw_id || order.id || id, newStatusKey);
+      const res = await updateOrderStatus(order.raw_id || order.id || id, newStatusKey);
+      const resolvedStatus = res?.order?.status || newStatusKey;
+      const resolvedInfo = getOrderStatusInfo(resolvedStatus);
       setOrder((prev: any) =>
         prev
           ? {
               ...prev,
-              status: newStatusKey,
-              status_label: newStatusLabel,
+              ...(res?.order || {}),
+              status: resolvedStatus,
+              status_label: resolvedInfo.label,
             }
           : prev
       );
       setStatusModalVisible(false);
-      Alert.alert('تم التحديث', `تم تغيير حالة الطلب إلى: ${newStatusLabel}`);
+      Alert.alert('تم التحديث', `تم تغيير حالة الطلب إلى: ${resolvedInfo.label}`);
     } catch (e) {
       Alert.alert('خطأ', 'تعذر تحديث حالة الطلب على السيرفر.');
     } finally {
@@ -99,7 +102,7 @@ export default function AdminOrderDetailsScreen() {
   };
 
   const getStatusObj = (statusKey?: string) => {
-    return ALL_STATUSES.find((s) => s.key === statusKey) || ALL_STATUSES[0];
+    return getOrderStatusInfo(statusKey);
   };
 
   if (loading) {
@@ -150,7 +153,7 @@ export default function AdminOrderDetailsScreen() {
             ) : (
               <>
                 <Text style={styles.updateStatusText}>
-                  الحالة: {order?.status_label || currentStatusObj.label}
+                  الحالة: {currentStatusObj.label}
                 </Text>
                 <MaterialIcons name="arrow-drop-down" size={20} color="#FFFFFF" />
               </>
@@ -327,7 +330,9 @@ export default function AdminOrderDetailsScreen() {
 
               <View style={styles.statusOptionsList}>
                 {ALL_STATUSES.map((st) => {
-                  const isCurrent = order?.status === st.key;
+                  const isCurrent =
+                    order?.status === st.key ||
+                    (st.key === OrderStatus.CONFIRMED && order?.status === OrderStatus.COMPLETED);
                   return (
                     <TouchableOpacity
                       key={st.key}

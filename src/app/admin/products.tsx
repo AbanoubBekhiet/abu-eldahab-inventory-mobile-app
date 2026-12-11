@@ -221,7 +221,7 @@ export default function AdminProductsScreen() {
           />
 
           <View style={styles.productMainDetails}>
-            <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+            <Text style={styles.productName}>{item.name}</Text>
             <Text style={styles.categoryBadgeText}>
               {item.category_name || 'عام'} • {item.unit || 'علبة'}
             </Text>

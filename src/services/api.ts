@@ -124,6 +124,8 @@ export interface OrderItem {
 export enum OrderStatus {
   PENDING = 'pending',
   CONFIRMED = 'confirmed',
+  COMPLETED = 'completed',
+  PROCESSING = 'processing',
   SHIPPED = 'shipped',
   DELIVERED = 'delivered',
   CANCELLED = 'cancelled',
@@ -132,10 +134,36 @@ export enum OrderStatus {
 export const ORDER_STATUS_LABELS: Record<OrderStatus | string, string> = {
   [OrderStatus.PENDING]: 'قيد الانتظار',
   [OrderStatus.CONFIRMED]: 'تم التأكيد',
+  [OrderStatus.COMPLETED]: 'تم التأكيد',
+  [OrderStatus.PROCESSING]: 'جاري التحضير',
   [OrderStatus.SHIPPED]: 'تم الشحن',
   [OrderStatus.DELIVERED]: 'تم التوصيل',
   [OrderStatus.CANCELLED]: 'ملغي',
 };
+
+export interface OrderStatusInfo {
+  key: string;
+  label: string;
+  color: string;
+  bg: string;
+}
+
+const ORDER_STATUS_STYLES: Record<string, { color: string; bg: string }> = {
+  [OrderStatus.PENDING]: { color: '#92400E', bg: '#FEF3C7' },
+  [OrderStatus.CONFIRMED]: { color: '#166534', bg: '#DCFCE7' },
+  [OrderStatus.COMPLETED]: { color: '#166534', bg: '#DCFCE7' },
+  [OrderStatus.PROCESSING]: { color: '#B45309', bg: '#FFEDD5' },
+  [OrderStatus.SHIPPED]: { color: '#1E40AF', bg: '#DBEAFE' },
+  [OrderStatus.DELIVERED]: { color: '#0F766E', bg: '#CCFBF1' },
+  [OrderStatus.CANCELLED]: { color: '#991B1B', bg: '#FEE2E2' },
+};
+
+export function getOrderStatusInfo(status?: string): OrderStatusInfo {
+  const key = (status || OrderStatus.PENDING).toLowerCase();
+  const style = ORDER_STATUS_STYLES[key] || ORDER_STATUS_STYLES[OrderStatus.PENDING];
+  const label = ORDER_STATUS_LABELS[key] || ORDER_STATUS_LABELS[OrderStatus.PENDING];
+  return { key, label, ...style };
+}
 
 export interface Order {
   id: number | string;
@@ -1029,6 +1057,7 @@ export async function updateCustomerOnServer(
     latitude?: number | null;
     longitude?: number | null;
     location_url?: string;
+    password?: string;
   }
 ): Promise<{ success: boolean; message: string; customer?: any }> {
   try {
@@ -1502,6 +1531,8 @@ export interface ActiveCartItem {
   name: string;
   price: number;
   original_price: number;
+  cost_price?: number;
+  profit?: number;
   has_offer: boolean;
   image_url: string | null;
   quantity: string | number;
@@ -1526,6 +1557,7 @@ export interface ActiveCartEntry {
   items_count: number;
   total_quantity: number;
   total_price: number;
+  total_profit?: number;
   items: ActiveCartItem[];
 }
 
@@ -1537,6 +1569,7 @@ export async function fetchActiveCartsPaginated(
 ): Promise<{
   carts: ActiveCartEntry[];
   nextPage: number | null;
+  totalCount: number;
   counts?: { all: number; ready: number; not_ready: number };
 }> {
   try {
@@ -1552,11 +1585,12 @@ export async function fetchActiveCartsPaginated(
     if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
     const res = await fetch(url, { headers });
-    if (!res.ok) return { carts: [], nextPage: null, counts: { all: 0, ready: 0, not_ready: 0 } };
+    if (!res.ok) return { carts: [], nextPage: null, totalCount: 0, counts: { all: 0, ready: 0, not_ready: 0 } };
     const data = await res.json();
     const carts: ActiveCartEntry[] = data.active_carts?.data || [];
     const nextPage: number | null = data.active_carts?.next_page ?? null;
     const counts = data.counts || { all: carts.length, ready: 0, not_ready: 0 };
+    const totalCount: number = typeof data.total_count === 'number' ? data.total_count : (counts.all ?? carts.length);
 
     // Check if any cart user is missing region or details
     const needsEnrichment = carts.some(
@@ -1669,10 +1703,10 @@ export async function fetchActiveCartsPaginated(
       }
     }
 
-    return { carts, nextPage, counts };
+    return { carts, nextPage, totalCount, counts };
   } catch (error) {
     console.error('fetchActiveCartsPaginated error:', error);
-    return { carts: [], nextPage: null, counts: { all: 0, ready: 0, not_ready: 0 } };
+    return { carts: [], nextPage: null, totalCount: 0, counts: { all: 0, ready: 0, not_ready: 0 } };
   }
 }
 

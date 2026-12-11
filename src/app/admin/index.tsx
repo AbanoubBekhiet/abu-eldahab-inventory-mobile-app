@@ -15,7 +15,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import {
   fetchUserProfile,
   fetchPendingOrdersCount,
-  fetchActiveCarts,
+  fetchActiveCartsPaginated,
   logoutCustomer,
   User,
 } from '../../services/api';
@@ -34,14 +34,14 @@ export default function AdminHubScreen() {
 
   const loadDashboardData = useCallback(async () => {
     try {
-      const [userProfile, ordersCount, carts] = await Promise.all([
+      const [userProfile, ordersCount, cartsRes] = await Promise.all([
         fetchUserProfile(),
         fetchPendingOrdersCount(),
-        fetchActiveCarts(),
+        fetchActiveCartsPaginated(1),
       ]);
       if (userProfile) setUser(userProfile);
       setPendingOrders(ordersCount || 0);
-      setActiveCartsCount(Array.isArray(carts) ? carts.length : 0);
+      setActiveCartsCount(cartsRes.counts?.all ?? cartsRes.totalCount ?? cartsRes.carts.length);
     } catch (e) {
       console.warn('Admin Dashboard Load Error:', e);
     } finally {

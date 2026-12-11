@@ -30,9 +30,8 @@ export default function MobileFooterNav({ cartCount = 0, wishlistCount = 0, isAd
 
   const customerNavItems: NavItem[] = [
     { key: 'home', label: 'الرئيسية', icon: 'home', path: '/' },
-    { key: 'shop', label: 'المتجر', icon: 'category', path: '/explore' },
     { key: 'offers', label: 'العروض', icon: 'local-offer', path: '/offers' },
-    { key: 'wishlist', label: 'المفضلة', icon: 'favorite', path: '/wishlist', badge: wishlistCount },
+    { key: 'orders', label: 'طلبات', icon: 'receipt-long', path: '/orders-history' },
     { key: 'cart', label: 'السلة', icon: 'shopping-cart', path: '/cart', badge: cartCount },
     { key: 'profile', label: 'حسابي', icon: 'person', path: '/profile' },
   ];

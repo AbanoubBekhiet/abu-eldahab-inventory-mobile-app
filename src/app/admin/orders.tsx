@@ -14,7 +14,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import {
   fetchAdminOrdersPaginated,
@@ -23,6 +23,7 @@ import {
   Order,
   OrderStatus,
   ORDER_STATUS_LABELS,
+  getOrderStatusInfo,
 } from '../../services/api';
 import { useRoleGuard } from '../../hooks/useRoleGuard';
 import MobileFooterNav from '../../components/mobile-footer';
@@ -54,10 +55,6 @@ export default function AdminDashboardScreen() {
     ]);
   };
 
-  useEffect(() => {
-    loadOrders(1);
-  }, []);
-
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -85,9 +82,11 @@ export default function AdminDashboardScreen() {
     }
   };
 
-  useEffect(() => {
-    loadOrders(1, selectedFilter);
-  }, [selectedFilter]);
+  useFocusEffect(
+    useCallback(() => {
+      loadOrders(1, selectedFilter);
+    }, [selectedFilter])
+  );
 
   const handleLoadMore = () => {
     if (!loadingMore && nextPage !== null) {
@@ -95,21 +94,7 @@ export default function AdminDashboardScreen() {
     }
   };
 
-  const getStatusColor = (status?: string) => {
-    switch (status) {
-      case OrderStatus.CONFIRMED:
-        return { color: '#166534', bg: '#DCFCE7', label: ORDER_STATUS_LABELS[OrderStatus.CONFIRMED] };
-      case OrderStatus.SHIPPED:
-        return { color: '#1E40AF', bg: '#DBEAFE', label: ORDER_STATUS_LABELS[OrderStatus.SHIPPED] };
-      case OrderStatus.DELIVERED:
-        return { color: '#2D3C1F', bg: '#D4EAB7', label: ORDER_STATUS_LABELS[OrderStatus.DELIVERED] };
-      case OrderStatus.CANCELLED:
-        return { color: '#991B1B', bg: '#FEE2E2', label: ORDER_STATUS_LABELS[OrderStatus.CANCELLED] };
-      case OrderStatus.PENDING:
-      default:
-        return { color: '#92400E', bg: '#FEF3C7', label: ORDER_STATUS_LABELS[OrderStatus.PENDING] };
-    }
-  };
+  const getStatusColor = (status?: string) => getOrderStatusInfo(status);
 
   const filterOrders = orders.filter((ord) => {
     const name = (ord as any).customer || ord.customer_name || '';
@@ -122,18 +107,30 @@ export default function AdminDashboardScreen() {
     return matchesSearch;
   });
 
-  const handleUpdateStatus = async (orderId: string | number, newStatus: string) => {
+  const handleUpdateStatus = async (order: Order, newStatus: string) => {
+    const targetId = (order as any).raw_id || order.id;
     setUpdatingStatus(true);
     try {
-      await updateOrderStatus(orderId, newStatus);
-      const info = getStatusColor(newStatus);
-      setOrders((prev) =>
-        prev.map((o) =>
-          String(o.id) === String(orderId)
-            ? { ...o, status: newStatus, status_label: info.label }
+      const res = await updateOrderStatus(targetId, newStatus);
+      const serverOrder = res?.order;
+      const resolvedStatus = serverOrder?.status || newStatus;
+      const info = getStatusColor(resolvedStatus);
+
+      setOrders((prev) => {
+        if (selectedFilter !== 'all' && resolvedStatus !== selectedFilter) {
+          return prev.filter((o) => String((o as any).raw_id || o.id) !== String(targetId));
+        }
+        return prev.map((o) =>
+          String((o as any).raw_id || o.id) === String(targetId)
+            ? {
+                ...o,
+                ...(serverOrder || {}),
+                status: resolvedStatus,
+                status_label: serverOrder?.status_label || info.label,
+              }
             : o
-        )
-      );
+        );
+      });
       setSelectedOrderForStatus(null);
     } catch (e) {
       Alert.alert('خطأ', 'تعذر تحديث حالة الطلب');
@@ -160,7 +157,7 @@ export default function AdminDashboardScreen() {
           >
             <MaterialIcons name="edit" size={12} color={statusInfo.color} />
             <Text style={[styles.statusBadgeText, { color: statusInfo.color }]}>
-              {ord.status_label || statusInfo.label}
+              {statusInfo.label}
             </Text>
           </TouchableOpacity>
 
@@ -341,7 +338,9 @@ export default function AdminDashboardScreen() {
                     OrderStatus.DELIVERED,
                     OrderStatus.CANCELLED,
                   ].map((stKey) => {
-                    const isCurrent = selectedOrderForStatus.status === stKey;
+                    const isCurrent =
+                      selectedOrderForStatus.status === stKey ||
+                      (stKey === OrderStatus.CONFIRMED && selectedOrderForStatus.status === OrderStatus.COMPLETED);
                     const colorInfo = getStatusColor(stKey);
                     return (
                       <TouchableOpacity
@@ -351,7 +350,7 @@ export default function AdminDashboardScreen() {
                           isCurrent && { borderColor: colorInfo.color, backgroundColor: colorInfo.bg },
                         ]}
                         disabled={updatingStatus}
-                        onPress={() => handleUpdateStatus(selectedOrderForStatus.id, stKey)}
+                        onPress={() => handleUpdateStatus(selectedOrderForStatus, stKey)}
                       >
                         {updatingStatus && isCurrent ? (
                           <ActivityIndicator size="small" color={colorInfo.color} />

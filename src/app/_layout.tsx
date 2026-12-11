@@ -5,7 +5,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import Toast from 'react-native-toast-message';
 import { toastConfig } from '../components/toast-config';
 import GlobalCartProgress from '../components/global-cart-progress';
-import AdminModeIndicator from '../components/admin-mode-indicator';
 import { registerForPushNotificationsAsync, setupNotificationListeners, syncFcmTokenWithServer, getFcmToken } from '../services/fcm';
 import { loadSavedAuthToken } from '../services/api';
 
@@ -82,7 +81,6 @@ export default function RootLayout() {
         <Stack.Screen name="profile" />
       </Stack>
       <GlobalCartProgress />
-      <AdminModeIndicator />
       <Toast config={toastConfig} />
     </>
   );

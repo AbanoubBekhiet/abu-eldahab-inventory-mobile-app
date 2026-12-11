@@ -2,7 +2,7 @@
   "expo": {
     "name": "ابو الدهب للتوزيع",
     "slug": "abu-eldahab",
-    "version": "1.0.13",
+    "version": "1.0.14",
     "orientation": "portrait",
     "icon": "./assets/images/logo.png",
     "scheme": "abueldahabmobile",
@@ -18,7 +18,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "sbs.abueldahab.abueldahab",
-      "versionCode": 14,
+      "versionCode": 15,
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -55,10 +55,13 @@
         "expo-build-properties",
         {
           "android": {
-            "ndkVersion": "26.1.10909125"
+            "ndkVersion": "26.1.10909125",
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],
+      "./plugins/withAndroidPlayOptimizations",
       "expo-audio",
       "expo-asset"
     ],
